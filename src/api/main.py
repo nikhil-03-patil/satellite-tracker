@@ -1,6 +1,14 @@
 # This module will serve our frontend files and establish the 
 # real-time WebSocket connection to feed coordinates to our 3D globe.
 
+import os
+import sys
+
+# Crucial Windows fix: Explicitly force the root directory into Python's runtime search paths
+root_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
+if root_path not in sys.path:
+    sys.path.insert(0, root_path)
+
 import asyncio
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
