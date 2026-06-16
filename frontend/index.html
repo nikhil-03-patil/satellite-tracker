@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Global Satellite Radar</title>
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+    <style>
+        html, body, #cesiumContainer {
+            width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden;
+            background-color: #000; font-family: sans-serif;
+        }
+        #ui-overlay {
+            position: absolute; top: 15px; left: 15px; background: rgba(10, 16, 26, 0.85);
+            color: #fff; padding: 15px; border-radius: 8px; border: 1px solid #1f3a60;
+            pointer-events: none; box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 1000;
+        }
+        h1 { margin: 0 0 5px 0; font-size: 18px; color: #4facfe; }
+        #status { font-size: 12px; color: #a0aec0; }
+    </style>
+</head>
+<body>
+
+    <div id="ui-overlay">
+        <h1>Orbital Satellite Radar Grid</h1>
+        <div id="status">Connecting to live API telemetry engine...</div>
+    </div>
+
+    <div id="cesiumContainer"></div>
+
+    <script>
+        // Initialize the 3D Earth Globe widget
+        const viewer = new Cesium.Viewer('cesiumContainer', {
+            terrainProvider: Cesium.createWorldTerrain(),
+            animation: false,
+            timeline: false,
+            sceneModePicker: true,
+            baseLayerPicker: true
+        });
+
+        // Dictionary to store our active satellite pin objects on screen
+        const satelliteEntities = {};
+
+        // Establish the WebSocket link back to our FastAPI backend server
+        const socket = new WebSocket('ws://localhost:8000/ws/telemetry');
+
+        socket.onopen = () => {
+            document.getElementById('status').innerHTML = "🟢 Streaming live satellite array matrices";
+            document.getElementById('status').style.color = "#4edf7a";
+        };
+
+        socket.onmessage = (event) => {
+            const satellites = JSON.parse(event.data);
+            
+            satellites.forEach(sat => {
+                // Convert coordinates into Cesium Cartesian space coordinates
+                const position = Cesium.Cartesian3.fromDegrees(sat.longitude, sat.latitude, sat.altitude * 1000);
+
+                if (satelliteEntities[sat.name]) {
+                    // Update existing satellite position on the fly smoothly
+                    satelliteEntities[sat.name].position = position;
+                } else {
+                    // Create a brand new 3D visual target marker pin if seen for first time
+                    satelliteEntities[sat.name] = viewer.entities.add({
+                        name: sat.name,
+                        position: position,
+                        point: {
+                            pixelSize: 10,
+                            color: Cesium.Color.CYAN,
+                            outlineColor: Cesium.Color.WHITE,
+                            outlineWidth: 2
+                        },
+                        label: {
+                            text: sat.name,
+                            font: '12px sans-serif',
+                            horizontalOrigin: Cesium.HorizontalOrigin.LEFT,
+                            pixelOffset: new Cesium.Cartesian2(15, 0),
+                            fillColor: Cesium.Color.SKYBLUE
+                        }
+                    });
+                }
+            });
+        };
+
+        socket.onclose = () => {
+            document.getElementById('status').innerHTML = "🔴 Connection to telemetry server dropped.";
+            document.getElementById('status').style.color = "#ff4d4d";
+        };
+    </script>
+</body>
+</html>

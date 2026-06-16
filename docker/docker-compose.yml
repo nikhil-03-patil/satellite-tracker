@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  questdb:
+    image: questdb/questdb:8.2.1
+    container_name: satellite_questdb
+    restart: always
+    ports:
+      - "9000:9000"    # Web Console UI Dashboard
+      - "8812:8812"    # PostgreSQL Wire Protocol port (Our Python connection)
+      - "9009:9009"    # InfluxDB Line Protocol port (High-speed ingestion)
+    volumes:
+      - questdb_data:/var/lib/questdb
+    environment:
+      - QDB_PG_USER=admin
+      - QDB_PG_PASSWORD=quest_space_secret
+
+volumes:
+  questdb_data:
